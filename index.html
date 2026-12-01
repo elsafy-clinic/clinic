@@ -139,7 +139,7 @@ function restore(){modal(`<h2>الصق النسخة الاحتياطية</h2><in
 const ptByName=nm=>S.pts.find(p=>p.name==nm.trim());
 const ptInfo=p=>{const paid=sum(S.income.filter(i=>i.pid==p.id));return{paid,rem:(+p.total||0)-paid}};
 const sessNo=a=>{const L=S.appts.filter(x=>x.pid==a.pid&&x.st!='no').sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));const k=L.findIndex(x=>x.id==a.id);return k<0?null:k+1};
-const fin=p=>{const f=ptInfo(p);return `<div class="m">💰 الحساب ${n(p.total||0)} · دفع ${n(f.paid)} · <b class="${f.rem>0?'neg':'t'}">باقي ${n(f.rem)}</b></div>`};
+const fin0=p=>{const f=ptInfo(p);return `<div class="m">💰 الحساب ${n(p.total||0)} · دفع ${n(f.paid)} · <b class="${f.rem>0?'neg':'t'}">باقي ${n(f.rem)}</b></div>`};
 function today(){
  const L=S.appts.filter(a=>a.date==day).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  const inc=S.income.filter(i=>i.date==day);
@@ -183,5 +183,24 @@ function incForm(a,pid){const p=a?S.pts.find(x=>x.id==a.pid):S.pts.find(x=>x.id=
  <div class="row"><button class="plus" onclick="saveInc()">حفظ</button><button onclick="closeM()">${a?'مدفعش دلوقتي':'إلغاء'}</button></div>`)}
 function saveInc(){if(!(+v('f3')>0))return;const nm=v('f1').trim();let p=ptByName(nm);if(!p&&nm){p={id:uid(),name:nm,phone:'',file:'',treat:v('f2'),total:0};S.pts.push(p)}
  S.income.push({id:uid(),name:nm,pid:p?p.id:null,service:v('f2'),amount:+v('f3'),date:v('f4')});save();closeM();render()}
+const ptInfo2=p=>{const paid=sum(S.income.filter(i=>i.pid==p.id));return{paid,rem:Math.max(0,(+p.total||0)-paid)}};
+function fin(p){const f=ptInfo2(p);return `<div class="m">💰 الحساب ${n(p.total||0)} · دفع ${n(f.paid)} · <b class="${f.rem>0?'neg':'t'}">باقي ${n(f.rem)}</b></div>`}
+function incForm(a,pid){const p=a?S.pts.find(x=>x.id==a.pid):S.pts.find(x=>x.id==pid);const paid0=p?ptInfo2(p).paid:0;
+ modal(`<h2>${a?'جه ✓ — الحساب والدفع':'دفعة'}</h2><label>المريض</label><input id="f1" list="pl" value="${esc(p?p.name:'')}" onchange="incPick()"><datalist id="pl">${S.pts.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
+ <label>الخدمة</label><input id="f2" value="${esc(a?a.treat:p?p.treat||'':'')}">
+ <label>إجمالي الحساب (توتال) (ج)</label><input id="f8" type="number" inputmode="decimal" value="${p&&p.total?p.total:''}" oninput="incCalc()">
+ <div class="m" id="paidb">مدفوع قبل كده: ${n(paid0)} ج</div>
+ <label>المبلغ المدفوع دلوقتي (ج)</label><input id="f3" type="number" inputmode="decimal" oninput="incCalc()">
+ <div class="card" style="background:#f3f5f9"><div class="row"><span>الباقي بعد الدفع</span><b id="remb" class="t">—</b></div></div>
+ <label>التاريخ</label><input id="f4" type="date" value="${a?a.date:day}">
+ <div class="row"><button class="plus" onclick="saveInc()">حفظ</button><button onclick="closeM()">${a?'مدفعش دلوقتي':'إلغاء'}</button></div>`);incCalc()}
+function incPick(){const p=ptByName(v('f1'));if(p){if(!v('f8')&&p.total)f8.value=p.total;paidb.textContent='مدفوع قبل كده: '+n(ptInfo2(p).paid)+' ج';incCalc()}}
+function incCalc(){const p=ptByName(v('f1'));const paid0=p?ptInfo2(p).paid:0;const tot=+v('f8')||0,now=+v('f3')||0;const r=tot-paid0-now;
+ const el=document.getElementById('remb');if(!el)return;if(!tot){el.textContent='اكتب الحساب';el.className='';return}
+ el.textContent=r<0?'٠ (دفع أكتر من الحساب)':n(r)+' ج';el.className=r>0?'neg':'t'}
+function saveInc(){const now=+v('f3')||0,tot=+v('f8')||0;const nm=v('f1').trim();if(!nm||(!(now>0)&&!(tot>0)))return;
+ let p=ptByName(nm);if(!p){p={id:uid(),name:nm,phone:'',file:'',treat:v('f2'),total:0};S.pts.push(p)}
+ if(tot>0)p.total=tot;
+ if(now>0)S.income.push({id:uid(),name:nm,pid:p.id,service:v('f2'),amount:now,date:v('f4')});save();closeM();render()}
 render();
 </script></body></html>
