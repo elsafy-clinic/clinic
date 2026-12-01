@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>إدارة العيادة</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="العيادة"><meta name="theme-color" content="#0f7a68"><link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 fill=%27%230f7a68%27/%3E%3Ctext x=%2750%27 y=%2770%27 font-size=%2760%27 text-anchor=%27middle%27%3E🦷%3C/text%3E%3C/svg%3E">
+<title>إدارة العيادة</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="العيادة"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta name="theme-color" content="#0f7a68"><link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 fill=%27%230f7a68%27/%3E%3Ctext x=%2750%27 y=%2770%27 font-size=%2760%27 text-anchor=%27middle%27%3E🦷%3C/text%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
 body{margin:0;background:#f3f5f9;color:#1b2430;padding-bottom:80px}
@@ -27,7 +27,7 @@ label{font-size:13px;color:#5b6675}
 .big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
 </style></head><body>
-<header><h1>🦷 إدارة العيادة</h1><small id="sub"></small></header>
+<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v5</span></h1><small id="sub"></small></header>
 <main id="app"></main>
 <div class="tabs" id="tabs"></div>
 <div id="modal"></div>
@@ -206,5 +206,7 @@ function saveInc(){const now=+v('f3')||0,tot=+v('f8')||0;const nm=v('f1').trim()
  if(now>0)S.income.push({id:uid(),name:nm,pid:p.id,service:v('f2'),amount:now,date:v('f4')});
  if(nx)S.appts.push({id:uid(),st:'wait',name:nm,pid:p.id,date:nx,time:v('f10')||'16:00',treat:v('f2')});
  save();closeM();render()}
+const VER='5';
+try{fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(x=>{const m=x.match(/const VER='(\d+)'/);if(m&&m[1]!=VER&&!sessionStorage.getItem('rl'+m[1])){sessionStorage.setItem('rl'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+'&t='+Date.now())}}).catch(()=>{})}catch(e){}
 render();
 </script></body></html>
