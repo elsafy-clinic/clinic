@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>إدارة العيادة</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="العيادة"><meta name="theme-color" content="#0f7a68"><link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 fill=%27%230f7a68%27/%3E%3Ctext x=%2750%27 y=%2770%27 font-size=%2760%27 text-anchor=%27middle%27%3E🦷%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+body{margin:0;background:#f3f5f9;color:#1b2430;padding-bottom:80px}
+header{background:#0f7a68;color:#fff;padding:18px 16px 14px}
+header h1{margin:0;font-size:20px}header small{opacity:.85}
+main{padding:12px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.nav{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:16px;padding:8px;margin-bottom:10px;font-weight:700}
+button{border:0;border-radius:10px;padding:9px 14px;font-size:15px;background:#eef0f4;cursor:pointer}
+.g{background:#0f7a68;color:#fff}.r{background:#fde8e8;color:#c0392b}.plus{background:#0f7a68;color:#fff;font-weight:700}
+h2{font-size:17px;margin:14px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.t{color:#0f7a68;font-weight:700}.m{color:#7a8594;font-size:13px;margin:4px 0}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;background:#e6efff;color:#2455b3}
+.badge.came{background:#d9f3e6;color:#17794a}.badge.no{background:#fde8e8;color:#c0392b}
+input,select{width:100%;padding:11px;border:1px solid #d5dae3;border-radius:10px;font-size:16px;margin:4px 0 10px;background:#fff}
+label{font-size:13px;color:#5b6675}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #e3e7ee}
+.tabs div{flex:1;text-align:center;padding:9px 0 12px;font-size:12px;color:#7a8594}
+.tabs div span{display:block;font-size:22px}.tabs .on{color:#0f7a68;font-weight:700}
+.modal{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;z-index:9}
+.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:90vh;overflow:auto}
+.big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
+</style></head><body>
+<header><h1>🦷 إدارة العيادة</h1><small id="sub"></small></header>
+<main id="app"></main>
+<div class="tabs" id="tabs"></div>
+<div id="modal"></div>
+<script>
+const K='clinic.v1';
+let S=JSON.parse(localStorage.getItem(K)||'null')||{appts:[],income:[],exp:[],staff:[],pay:[],pts:[]};
+S.pts=S.pts||[];const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+let day=iso(new Date()),month=iso(new Date()).slice(0,7),tab='today';
+const AR=['الأحد','الاثنين','الثلاث','الأربع','الخميس','الجمعة','السبت'];
+const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const dl=s=>{const d=new Date(s+'T12:00');return AR[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]};
+const mlabel=s=>MN[+s.slice(5)-1]+' '+s.slice(0,4);
+const shiftDay=n=>{const d=new Date(day+'T12:00');d.setDate(d.getDate()+n);day=iso(d);render()};
+const shiftMonth=n=>{let[y,m]=month.split('-').map(Number);m+=n;if(m>12){m=1;y++}if(m<1){m=12;y--}month=y+'-'+String(m).padStart(2,'0');render()};
+const sum=a=>a.reduce((x,y)=>x+(+y.amount||0),0);
+const n=x=>Number(x).toLocaleString('ar-EG');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tm=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);return(h%12||12)+':'+String(m).padStart(2,'0')+(h>=12?' م':' ص')};
+const TABS=[['today','📅','اليوم'],['patients','🧑','المرضى'],['money','💰','الفلوس'],['team','👥','الفريق'],['sum','📊','الملخص']];
+function render(){
+ document.getElementById('tabs').innerHTML=TABS.map(t=>`<div class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</div>`).join('');
+ const td=S.appts.filter(a=>a.date==iso(new Date()));
+ document.getElementById('sub').textContent=`النهارده ${td.length} ميعاد · ${td.filter(a=>a.st=='came').length} جه`;
+ document.getElementById('app').innerHTML=({today,patients,money,team,sum:summary})[tab]();
+}
+function today(){
+ const L=S.appts.filter(a=>a.date==day).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const inc=S.income.filter(i=>i.date==day);
+ return `<div class="nav"><button onclick="shiftDay(1)">›</button><span>${dl(day)}</span><button onclick="shiftDay(-1)">‹</button></div>
+ <div class="row"><button class="plus" onclick="apptForm()">+ ميعاد</button><h2>المواعيد (${L.length})</h2></div>
+ ${L.map(a=>`<div class="card"><div class="row"><span class="t">${tm(a.time)}</span><b>${esc(a.name)}</b></div>
+ <div class="m">${a.file?'فايل '+esc(a.file)+' · ':''}${esc(a.treat)}</div>${a.phone?`<div class="m">📞 <a href="tel:${esc(a.phone)}">${esc(a.phone)}</a></div>`:''}
+ <div class="row"><span class="badge ${a.st=='came'?'came':a.st=='no'?'no':''}">${a.st=='came'?'جه':a.st=='no'?'ما جاش':'مستني'}</span>
+ <span><button class="g" onclick="came('${a.id}')">جه ✓</button> <button class="r" onclick="setSt('${a.id}','no')">ما جاش</button> <button onclick="apptForm('${a.id}')">تعديل</button></span></div></div>`).join('')||'<div class="empty">مفيش مواعيد في اليوم ده</div>'}
+ <div class="row"><button class="plus" onclick="incForm()">+ حالة جت</button><h2>الدخل (${n(sum(inc))} ج)</h2></div>
+ ${inc.map(i=>`<div class="card row"><span><b>${n(i.amount)} ج</b><div class="m">${esc(i.name)} · ${esc(i.service)}</div></span><button class="r" onclick="del('income','${i.id}')">حذف</button></div>`).join('')||'<div class="empty">لسه مفيش حالات اتسجلت</div>'}`;
+}
+function patients(){
+ const names={};S.appts.forEach(a=>{const k=a.name;(names[k]=names[k]||{name:k,phone:a.phone,file:a.file,came:0,no:0,last:''});
+  if(a.st=='came')names[k].came++;if(a.st=='no')names[k].no++;if(a.date>names[k].last)names[k].last=a.date;if(a.phone)names[k].phone=a.phone;if(a.file)names[k].file=a.file});
+ const q=(window.pq||'').trim();const L=Object.values(names).filter(p=>!q||p.name.includes(q)||(p.phone||'').includes(q)||(p.file||'').includes(q));
+ return `<input placeholder="🔍 ابحث بالاسم أو التليفون أو رقم الفايل" value="${esc(q)}" oninput="pq=this.value;render();document.querySelector('input').focus()">
+ ${L.map(p=>`<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="m">${p.file?'فايل '+esc(p.file):''}</span></div>
+ <div class="m">${p.phone?'📞 '+esc(p.phone)+' · ':''}جه ${p.came} مرة · ما جاش ${p.no} · آخر ميعاد ${p.last}</div></div>`).join('')||'<div class="empty">المرضى بيتضافوا تلقائي لما تحجز لهم ميعاد</div>'}`;
+}
+function money(){
+ const e=S.exp.filter(x=>x.date.slice(0,7)==month);const i=S.income.filter(x=>x.date.slice(0,7)==month);
+ return `<div class="nav"><button onclick="shiftMonth(1)">›</button><span>${mlabel(month)}</span><button onclick="shiftMonth(-1)">‹</button></div>
+ <div class="grid"><div class="card"><div class="m">الدخل</div><div class="big t">${n(sum(i))}</div></div><div class="card"><div class="m">المصاريف</div><div class="big neg">${n(sum(e))}</div></div></div>
+ <div class="row"><button class="plus" onclick="expForm()">+ مصروف</button><h2>المصاريف والمستلزمات</h2></div>
+ ${e.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="card row"><span><b>${n(x.amount)} ج</b><div class="m">${esc(x.cat)} · ${esc(x.item)} · ${x.date}</div></span><button class="r" onclick="del('exp','${x.id}')">حذف</button></div>`).join('')||'<div class="empty">مفيش مصاريف الشهر ده</div>'}
+ <div class="row"><button class="plus" onclick="incForm()">+ دخل</button><h2>الدخل</h2></div>
+ ${i.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="card row"><span><b>${n(x.amount)} ج</b><div class="m">${esc(x.name)} · ${esc(x.service)} · ${x.date}</div></span><button class="r" onclick="del('income','${x.id}')">حذف</button></div>`).join('')||'<div class="empty">مفيش دخل مسجل</div>'}`;
+}
+function team(){
+ return `<div class="nav"><button onclick="shiftMonth(1)">›</button><span>${mlabel(month)}</span><button onclick="shiftMonth(-1)">‹</button></div>
+ <div class="row"><button class="plus" onclick="staffForm()">+ موظف</button><h2>الفريق والمرتبات</h2></div>
+ ${S.staff.map(s=>{const p=S.pay.find(p=>p.sid==s.id&&p.month==month);return `<div class="card"><div class="row"><b>${esc(s.name)}</b><span class="m">${esc(s.role)}</span></div>
+ <div class="m">المرتب: ${n(s.salary)} ج</div><div class="row"><span class="badge ${p?'came':'no'}">${p?'اتصرف '+n(p.amount)+' ج':'لسه ما اتصرفش'}</span>
+ <span>${p?`<button onclick="unpay('${p.id}')">إلغاء</button>`:`<button class="g" onclick="pay('${s.id}')">صرف المرتب</button>`} <button class="r" onclick="delStaff('${s.id}')">حذف</button></span></div></div>`}).join('')||'<div class="empty">ضيف الموظفين (سكرتارية، مساعد...) وحدد مرتباتهم</div>'}`;
+}
+function summary(){
+ const m=x=>x.date.slice(0,7)==month;const inc=sum(S.income.filter(m)),ex=sum(S.exp.filter(m)),sal=sum(S.pay.filter(p=>p.month==month));
+ const ap=S.appts.filter(m),came=ap.filter(a=>a.st=='came').length,no=ap.filter(a=>a.st=='no').length;
+ const days={};S.income.filter(m).forEach(i=>days[i.date]=(days[i.date]||0)+(+i.amount));
+ const cats={};S.exp.filter(m).forEach(x=>cats[x.cat]=(cats[x.cat]||0)+(+x.amount));
+ const net=inc-ex-sal;
+ return `<div class="nav"><button onclick="shiftMonth(1)">›</button><span>${mlabel(month)}</span><button onclick="shiftMonth(-1)">‹</button></div>
+ <div class="card"><div class="m">صافي الشهر</div><div class="big ${net<0?'neg':'t'}">${n(net)} ج</div></div>
+ <div class="grid"><div class="card"><div class="m">إجمالي الدخل</div><b class="t">${n(inc)}</b></div><div class="card"><div class="m">مصاريف ومستلزمات</div><b>${n(ex)}</b></div>
+ <div class="card"><div class="m">مرتبات</div><b>${n(sal)}</b></div><div class="card"><div class="m">إجمالي المصروف</div><b class="neg">${n(ex+sal)}</b></div>
+ <div class="card"><div class="m">جه</div><b class="t">${came}</b></div><div class="card"><div class="m">ما جاش</div><b class="neg">${no}</b></div></div>
+ <h2>الدخل اليومي</h2>${Object.keys(days).sort().map(d=>`<div class="card row"><span>${dl(d)}</span><b>${n(days[d])} ج</b></div>`).join('')||'<div class="empty">مفيش دخل</div>'}
+ <h2>المصاريف حسب النوع</h2>${Object.keys(cats).map(c=>`<div class="card row"><span>${esc(c)}</span><b>${n(cats[c])} ج</b></div>`).join('')||'<div class="empty">مفيش مصاريف</div>'}
+ <h2>نسخة احتياطية</h2><div class="card"><div class="m">البيانات محفوظة على الجهاز ده بس. خد نسخة احتياطية من وقت للتاني.</div><button onclick="backup()">نسخ البيانات</button> <button onclick="restore()">استرجاع</button></div>`;
+}
+function modal(h){document.getElementById('modal').innerHTML=`<div class="modal" onclick="if(event.target==this)closeM()"><div class="sheet">${h}</div></div>`}
+function closeM(){document.getElementById('modal').innerHTML=''}
+const v=id=>document.getElementById(id).value;
+function apptForm(id){const a=S.appts.find(x=>x.id==id)||{date:day,time:'16:00',name:'',phone:'',file:'',treat:''};
+ modal(`<h2>${id?'تعديل':'ميعاد جديد'}</h2><label>اسم المريض</label><input id="f1" list="pl" value="${esc(a.name)}" onchange="fill()"><datalist id="pl">${[...new Set(S.appts.map(x=>x.name))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ <div class="grid"><div><label>التاريخ</label><input id="f2" type="date" value="${a.date}"></div><div><label>الساعة</label><input id="f3" type="time" value="${a.time}"></div></div>
+ <label>التليفون</label><input id="f4" type="tel" value="${esc(a.phone)}"><label>رقم الفايل</label><input id="f5" value="${esc(a.file)}"><label>العلاج</label><input id="f6" value="${esc(a.treat)}">
+ <div class="row"><button class="plus" onclick="saveAppt('${id||''}')">حفظ</button>${id?`<button class="r" onclick="del('appts','${id}')">حذف الميعاد</button>`:''}<button onclick="closeM()">إلغاء</button></div>`)}
+function fill(){const p=[...S.appts].reverse().find(x=>x.name==v('f1'));if(p){if(!v('f4'))f4.value=p.phone||'';if(!v('f5'))f5.value=p.file||''}}
+function saveAppt(id){if(!v('f1').trim())return;const o={name:v('f1').trim(),date:v('f2'),time:v('f3'),phone:v('f4'),file:v('f5'),treat:v('f6')};
+ if(id)Object.assign(S.appts.find(x=>x.id==id),o);else S.appts.push({id:uid(),st:'wait',...o});save();day=o.date;closeM();render()}
+function setSt(id,st){S.appts.find(x=>x.id==id).st=st;save();render()}
+function came(id){const a=S.appts.find(x=>x.id==id);a.st='came';save();render();incForm(a)}
+function incForm(a){modal(`<h2>حالة جت</h2><label>المريض</label><input id="f1" value="${esc(a?a.name:'')}"><label>الخدمة</label><input id="f2" value="${esc(a?a.treat:'')}">
+ <label>المبلغ المدفوع (ج)</label><input id="f3" type="number" inputmode="decimal"><label>التاريخ</label><input id="f4" type="date" value="${a?a.date:day}">
+ <div class="row"><button class="plus" onclick="saveInc()">حفظ</button><button onclick="closeM()">${a?'مدفعش دلوقتي':'إلغاء'}</button></div>`)}
+function saveInc(){if(!(+v('f3')>0))return;S.income.push({id:uid(),name:v('f1'),service:v('f2'),amount:+v('f3'),date:v('f4')});save();closeM();render()}
+function expForm(){modal(`<h2>مصروف جديد</h2><label>النوع</label><select id="f1">${['مستلزمات طبية','معمل أسنان','إيجار','كهرباء ومياه','إنترنت','صيانة','دعاية','أخرى'].map(c=>`<option>${c}</option>`).join('')}</select>
+ <label>البند</label><input id="f2"><label>المبلغ (ج)</label><input id="f3" type="number" inputmode="decimal"><label>التاريخ</label><input id="f4" type="date" value="${iso(new Date())}">
+ <div class="row"><button class="plus" onclick="saveExp()">حفظ</button><button onclick="closeM()">إلغاء</button></div>`)}
+function saveExp(){if(!(+v('f3')>0))return;S.exp.push({id:uid(),cat:v('f1'),item:v('f2'),amount:+v('f3'),date:v('f4')});save();closeM();render()}
+function staffForm(){modal(`<h2>موظف جديد</h2><label>الاسم</label><input id="f1"><label>الوظيفة</label><input id="f2"><label>المرتب الشهري (ج)</label><input id="f3" type="number" inputmode="decimal">
+ <div class="row"><button class="plus" onclick="saveStaff()">حفظ</button><button onclick="closeM()">إلغاء</button></div>`)}
+function saveStaff(){if(!v('f1').trim())return;S.staff.push({id:uid(),name:v('f1'),role:v('f2'),salary:+v('f3')||0});save();closeM();render()}
+function pay(sid){const s=S.staff.find(x=>x.id==sid);S.pay.push({id:uid(),sid,month,amount:s.salary,date:iso(new Date())});save();render()}
+function unpay(id){S.pay=S.pay.filter(p=>p.id!=id);save();render()}
+function delStaff(id){if(confirm('تحذف الموظف؟')){S.staff=S.staff.filter(s=>s.id!=id);save();render()}}
+function del(k,id){if(confirm('متأكد من الحذف؟')){S[k]=S[k].filter(x=>x.id!=id);save();closeM();render()}}
+function backup(){modal(`<h2>انسخ النص ده واحفظه</h2><input id="bk" value='${esc(JSON.stringify(S)).replace(/'/g,'&#39;')}' onfocus="this.select()"><button class="plus" onclick="bk.select();document.execCommand('copy')">نسخ</button> <button onclick="closeM()">قفل</button>`)}
+function restore(){modal(`<h2>الصق النسخة الاحتياطية</h2><input id="bk"><button class="plus" onclick="try{S=JSON.parse(v('bk'));save();closeM();render()}catch(e){alert('النص مش صحيح')}">استرجاع</button> <button onclick="closeM()">إلغاء</button>`)}
+const ptByName=nm=>S.pts.find(p=>p.name==nm.trim());
+const ptInfo=p=>{const paid=sum(S.income.filter(i=>i.pid==p.id));return{paid,rem:(+p.total||0)-paid}};
+const sessNo=a=>{const L=S.appts.filter(x=>x.pid==a.pid&&x.st!='no').sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));const k=L.findIndex(x=>x.id==a.id);return k<0?null:k+1};
+const fin=p=>{const f=ptInfo(p);return `<div class="m">💰 الحساب ${n(p.total||0)} · دفع ${n(f.paid)} · <b class="${f.rem>0?'neg':'t'}">باقي ${n(f.rem)}</b></div>`};
+function today(){
+ const L=S.appts.filter(a=>a.date==day).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const inc=S.income.filter(i=>i.date==day);
+ return `<div class="nav"><button onclick="shiftDay(1)">›</button><span>${dl(day)}</span><button onclick="shiftDay(-1)">‹</button></div>
+ <div class="row"><button class="plus" onclick="apptForm()">+ ميعاد</button><h2>المواعيد (${L.length})</h2></div>
+ ${L.map(a=>{const p=S.pts.find(x=>x.id==a.pid);return `<div class="card"><div class="row"><span class="t">${tm(a.time)}</span><b onclick="ptForm('${a.pid}')">${esc(a.name)}</b></div>
+ <div class="m">${p&&p.file?'فايل '+esc(p.file)+' · ':''}${esc(a.treat)}${a.st!='no'?' · <b>جلسة رقم '+sessNo(a)+'</b>':''}</div>${p?fin(p):''}${p&&p.phone?`<div class="m">📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></div>`:''}
+ <div class="row"><span class="badge ${a.st=='came'?'came':a.st=='no'?'no':''}">${a.st=='came'?'جه':a.st=='no'?'ما جاش':'مستني'}</span>
+ <span><button class="g" onclick="came('${a.id}')">جه ✓</button> <button class="r" onclick="setSt('${a.id}','no')">ما جاش</button> <button onclick="apptForm('${a.id}')">تعديل</button></span></div></div>`}).join('')||'<div class="empty">مفيش مواعيد في اليوم ده</div>'}
+ <div class="row"><button class="plus" onclick="incForm()">+ دفعة</button><h2>الدخل (${n(sum(inc))} ج)</h2></div>
+ ${inc.map(i=>`<div class="card row"><span><b>${n(i.amount)} ج</b><div class="m">${esc(i.name)} · ${esc(i.service)}</div></span><button class="r" onclick="del('income','${i.id}')">حذف</button></div>`).join('')||'<div class="empty">لسه مفيش دفعات اتسجلت</div>'}`;
+}
+function patients(){
+ const q=(window.pq||'').trim();const L=S.pts.filter(p=>!q||p.name.includes(q)||(p.phone||'').includes(q)||(p.file||'').includes(q));
+ return `<div class="row"><button class="plus" onclick="ptForm()">+ مريض</button><h2>المرضى (${S.pts.length})</h2></div>
+ <input id="sq" placeholder="🔍 ابحث بالاسم أو التليفون أو الفايل" value="${esc(q)}" oninput="pq=this.value;render();const e=document.getElementById('sq');e.focus();e.setSelectionRange(99,99)">
+ ${L.map(p=>{const ap=S.appts.filter(a=>a.pid==p.id);const done=ap.filter(a=>a.st=='came').length,no=ap.filter(a=>a.st=='no').length;return `<div class="card" onclick="ptForm('${p.id}')"><div class="row"><b>${esc(p.name)}</b><span class="m">${p.file?'فايل '+esc(p.file):''}</span></div>
+ <div class="m">${esc(p.treat||'')}${p.phone?' · 📞 '+esc(p.phone):''}</div>${fin(p)}<div class="m">الجلسات: جه ${done} · ما جاش ${no}</div></div>`}).join('')||'<div class="empty">اضغط + مريض، أو احجز ميعاد باسم جديد</div>'}`;
+}
+function ptForm(id){const p=S.pts.find(x=>x.id==id)||{name:'',phone:'',file:'',treat:'',total:''};
+ const h=id&&p.id?S.income.filter(i=>i.pid==id).sort((a,b)=>b.date.localeCompare(a.date)).map(i=>`<div class="row m"><span>${i.date} · ${n(i.amount)} ج</span><button class="r" onclick="del('income','${i.id}');ptForm('${id}')">حذف</button></div>`).join(''):'';
+ modal(`<h2>${p.id?esc(p.name):'مريض جديد'}</h2><label>الاسم</label><input id="f1" value="${esc(p.name)}"><label>التليفون</label><input id="f4" type="tel" value="${esc(p.phone)}">
+ <label>رقم الفايل</label><input id="f5" value="${esc(p.file)}"><label>العلاج</label><input id="f6" value="${esc(p.treat)}"><label>إجمالي حساب العلاج (ج)</label><input id="f7" type="number" inputmode="decimal" value="${p.total}">
+ ${p.id?fin(p)+'<div class="m">الدفعات:</div>'+(h||'<div class="m">لا يوجد</div>'):''}
+ <div class="row"><button class="plus" onclick="savePt('${p.id||''}')">حفظ</button>${p.id?`<button class="g" onclick="incForm(null,'${p.id}')">+ دفعة</button>`:''}<button onclick="closeM()">قفل</button></div>`)}
+function savePt(id){if(!v('f1').trim())return;const o={name:v('f1').trim(),phone:v('f4'),file:v('f5'),treat:v('f6'),total:+v('f7')||0};
+ if(id){Object.assign(S.pts.find(x=>x.id==id),o);S.appts.filter(a=>a.pid==id).forEach(a=>a.name=o.name)}else S.pts.push({id:uid(),...o});save();closeM();render()}
+function apptForm(id){const a=S.appts.find(x=>x.id==id)||{date:day,time:'16:00',name:'',treat:''};
+ modal(`<h2>${id?'تعديل':'ميعاد جديد'}</h2><label>اسم المريض</label><input id="f1" list="pl" value="${esc(a.name)}" onchange="fill()"><datalist id="pl">${S.pts.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
+ <div class="grid"><div><label>التاريخ</label><input id="f2" type="date" value="${a.date}"></div><div><label>الساعة</label><input id="f3" type="time" value="${a.time}"></div></div>
+ <label>التليفون (للمريض الجديد)</label><input id="f4" type="tel"><label>العلاج</label><input id="f6" value="${esc(a.treat)}">
+ <div class="row"><button class="plus" onclick="saveAppt('${id||''}')">حفظ</button>${id?`<button class="r" onclick="del('appts','${id}')">حذف الميعاد</button>`:''}<button onclick="closeM()">إلغاء</button></div>`)}
+function fill(){const p=ptByName(v('f1'));if(p){if(!v('f6'))f6.value=p.treat||'';f4.value=p.phone||''}}
+function saveAppt(id){const nm=v('f1').trim();if(!nm)return;let p=ptByName(nm);if(!p){p={id:uid(),name:nm,phone:v('f4'),file:'',treat:v('f6'),total:0};S.pts.push(p)}else if(v('f4')&&!p.phone)p.phone=v('f4');
+ const o={name:nm,pid:p.id,date:v('f2'),time:v('f3'),treat:v('f6')};
+ if(id)Object.assign(S.appts.find(x=>x.id==id),o);else S.appts.push({id:uid(),st:'wait',...o});save();day=o.date;closeM();render()}
+function came(id){const a=S.appts.find(x=>x.id==id);a.st='came';save();render();incForm(a)}
+function incForm(a,pid){const p=a?S.pts.find(x=>x.id==a.pid):S.pts.find(x=>x.id==pid);
+ modal(`<h2>دفعة</h2><label>المريض</label><input id="f1" list="pl" value="${esc(p?p.name:'')}"><datalist id="pl">${S.pts.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
+ <label>الخدمة</label><input id="f2" value="${esc(a?a.treat:p?p.treat||'':'')}"><label>المبلغ المدفوع (ج)</label><input id="f3" type="number" inputmode="decimal"><label>التاريخ</label><input id="f4" type="date" value="${a?a.date:day}">
+ <div class="row"><button class="plus" onclick="saveInc()">حفظ</button><button onclick="closeM()">${a?'مدفعش دلوقتي':'إلغاء'}</button></div>`)}
+function saveInc(){if(!(+v('f3')>0))return;const nm=v('f1').trim();let p=ptByName(nm);if(!p&&nm){p={id:uid(),name:nm,phone:'',file:'',treat:v('f2'),total:0};S.pts.push(p)}
+ S.income.push({id:uid(),name:nm,pid:p?p.id:null,service:v('f2'),amount:+v('f3'),date:v('f4')});save();closeM();render()}
+render();
+</script></body></html>
