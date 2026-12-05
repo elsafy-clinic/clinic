@@ -27,7 +27,7 @@ label{font-size:13px;color:#5b6675}
 .big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
 </style></head><body>
-<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v8</span></h1><small id="sub"></small></header>
+<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v9</span></h1><small id="sub"></small></header>
 <main id="app"></main>
 <div class="tabs" id="tabs"></div>
 <div id="modal"></div>
@@ -106,7 +106,8 @@ function summary(){
  <div class="card"><div class="m">جه</div><b class="t">${came}</b></div><div class="card"><div class="m">ما جاش</div><b class="neg">${no}</b></div></div>
  <h2>الدخل اليومي</h2>${Object.keys(days).sort().map(d=>`<div class="card row"><span>${dl(d)}</span><b>${n(days[d])} ج</b></div>`).join('')||'<div class="empty">مفيش دخل</div>'}
  <h2>المصاريف حسب النوع</h2>${Object.keys(cats).map(c=>`<div class="card row"><span>${esc(c)}</span><b>${n(cats[c])} ج</b></div>`).join('')||'<div class="empty">مفيش مصاريف</div>'}
- <h2>نسخة احتياطية</h2><div class="card"><div class="m">البيانات محفوظة على الجهاز ده بس. خد نسخة احتياطية من وقت للتاني.</div><button onclick="backup()">نقل / نسخ البيانات</button> <button onclick="restore()">استرجاع</button></div>`;
+ <h2>نسخة احتياطية</h2><div class="card"><div class="m">البيانات محفوظة على الجهاز ده بس. خد نسخة احتياطية من وقت للتاني.</div><button onclick="backup()">نقل / نسخ البيانات</button> <button onclick="restore()">استرجاع</button></div>
+ <h2>أرقام الفايلات</h2><div class="card"><div class="m">بيقفل الفجوات ويرتب الأرقام 1، 2، 3... بنفس ترتيبها الحالي.</div><button onclick="renum()">ترتيب أرقام الفايلات</button></div>`;
 }
 function modal(h){document.getElementById('modal').innerHTML=`<div class="modal" onclick="if(event.target==this)closeM()"><div class="sheet">${h}</div></div>`}
 function closeM(){document.getElementById('modal').innerHTML=''}
@@ -137,6 +138,10 @@ function unpay(id){S.pay=S.pay.filter(p=>p.id!=id);save();render()}
 function delStaff(id){if(confirm('تحذف الموظف؟')){S.staff=S.staff.filter(s=>s.id!=id);save();render()}}
 function del(k,id){if(confirm('متأكد من الحذف؟')){S[k]=S[k].filter(x=>x.id!=id);save();closeM();render()}}
 function bkText(){return JSON.stringify({clinicBackup:1,at:new Date().toISOString(),data:S})}
+function renum(){const num=p=>{const x=parseInt(String(p.file||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),10);return isNaN(x)?Infinity:x};
+ const L=S.pts.map((p,i)=>({p,i,k:num(p)})).sort((a,b)=>a.k-b.k||a.i-b.i);const ch=[];L.forEach((o,j)=>{const nw=String(j+1);if(String(o.p.file||'')!==nw)ch.push(o.p.name+': '+(o.p.file||'-')+' ← '+nw)});
+ if(!ch.length){alert('الأرقام مرتبة أصلا، مفيش حاجة هتتغير.');return}
+ if(confirm('هتتغير أرقام '+ch.length+' فايل (الترتيب نفسه، بس من غير فجوات):\n'+ch.slice(0,12).join('\n')+(ch.length>12?'\n...':'')+'\nنكمل؟')){localStorage.setItem(K+'.before-renum',JSON.stringify(S));L.forEach((o,j)=>{o.p.file=String(j+1)});save();render()}}
 function backup(){modal(`<h2>نقل البيانات لتليفون تاني</h2><div class="m">دوس "إرسال الملف" واختار AirDrop أو حفظ في Files. مفيش حاجة بتتمسح من التليفون ده.</div><button class="plus" onclick="shareBk()">إرسال الملف</button> <button onclick="copyBk()">نسخ النص</button> <button onclick="closeM()">قفل</button><textarea id="bk" rows="3" readonly style="width:100%;margin-top:8px">${esc(bkText())}</textarea>`)}
 async function shareBk(){const t=bkText(),f=new File([t],'clinic-backup-'+iso(new Date())+'.json',{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name=='AbortError')return}copyBk()}
 function copyBk(){const e=document.getElementById('bk');e.select();try{navigator.clipboard.writeText(e.value)}catch(x){document.execCommand('copy')}alert('اتنسخ. افتح البرنامج على التليفون الجديد ← الملخص ← استرجاع ← الصق.')}
