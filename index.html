@@ -27,7 +27,7 @@ label{font-size:13px;color:#5b6675}
 .big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
 </style></head><body>
-<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v7</span></h1><small id="sub"></small></header>
+<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v8</span></h1><small id="sub"></small></header>
 <main id="app"></main>
 <div class="tabs" id="tabs"></div>
 <div id="modal"></div>
@@ -172,7 +172,9 @@ function ptForm(id){const p=S.pts.find(x=>x.id==id)||{name:'',phone:'',file:next
  modal(`<h2>${p.id?esc(p.name):'مريض جديد'}</h2><label>الاسم</label><input id="f1" value="${esc(p.name)}"><label>التليفون</label><input id="f4" type="tel" value="${esc(p.phone)}">
  <label>رقم الفايل</label><input id="f5" value="${esc(p.file)}"><label>العلاج</label><input id="f6" value="${esc(p.treat)}"><label>إجمالي حساب العلاج (ج)</label><input id="f7" type="number" inputmode="decimal" value="${p.total}">
  ${p.id?fin(p)+'<div class="m">الدفعات:</div>'+(h||'<div class="m">لا يوجد</div>'):''}
- <div class="row"><button class="plus" onclick="savePt('${p.id||''}')">حفظ</button>${p.id?`<button class="g" onclick="incForm(null,'${p.id}')">+ دفعة</button>`:''}<button onclick="closeM()">قفل</button></div>`)}
+ <div class="row"><button class="plus" onclick="savePt('${p.id||''}')">حفظ</button>${p.id?`<button class="g" onclick="incForm(null,'${p.id}')">+ دفعة</button>`:''}<button onclick="closeM()">قفل</button>${p.id?`<button class="r" onclick="delPt('${p.id}')">🗑 مسح المريض</button>`:''}</div>`)}
+function delPt(id){const p=S.pts.find(x=>x.id==id);if(!p)return;const na=S.appts.filter(a=>a.pid==id).length,ni=S.income.filter(i=>i.pid==id).length;
+ if(confirm('تمسح المريض "'+p.name+'" (فايل '+(p.file||'-')+') نهائي؟\nهيتمسح كمان '+na+' ميعاد و '+ni+' دفعة تخصه.')){localStorage.setItem(K+'.before-delete',JSON.stringify(S));S.pts=S.pts.filter(x=>x.id!=id);S.appts=S.appts.filter(a=>a.pid!=id);S.income=S.income.filter(i=>i.pid!=id);save();closeM();render()}}
 function savePt(id){if(!v('f1').trim())return;const o={name:v('f1').trim(),phone:v('f4'),file:v('f5').trim()||nextFile(),treat:v('f6'),total:+v('f7')||0};
  if(id){Object.assign(S.pts.find(x=>x.id==id),o);S.appts.filter(a=>a.pid==id).forEach(a=>a.name=o.name)}else S.pts.push({id:uid(),...o});save();closeM();render()}
 function apptForm(id){const a=S.appts.find(x=>x.id==id)||{date:day,time:'16:00',name:'',treat:'',sess:''};
