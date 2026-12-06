@@ -18,6 +18,11 @@ h2{font-size:17px;margin:14px 0 8px;display:flex;justify-content:space-between;a
 .badge{font-size:12px;padding:3px 10px;border-radius:99px;background:#e6efff;color:#2455b3}
 .badge.came{background:#d9f3e6;color:#17794a}.badge.no{background:#fde8e8;color:#c0392b}
 input,select{width:100%;padding:11px;border:1px solid #d5dae3;border-radius:10px;font-size:16px;margin:4px 0 10px;background:#fff}
+textarea{width:100%;padding:11px;border:1px solid #d5dae3;border-radius:10px;font-size:16px;margin:4px 0 10px;background:#fff;font-family:inherit;line-height:1.6;resize:vertical}
+details summary{list-style:none;color:#0f7a68;font-size:13px;font-weight:700;cursor:pointer}
+details summary::-webkit-details-marker{display:none}
+details summary:after{content:' ▾'}details[open] summary:after{content:' ▴'}
+.det{white-space:pre-wrap;background:#f7f9fc;border:1px solid #e6ebf2;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:14px;line-height:1.6}
 label{font-size:13px;color:#5b6675}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #e3e7ee}
 .tabs div{flex:1;text-align:center;padding:9px 0 12px;font-size:12px;color:#7a8594}
@@ -27,7 +32,7 @@ label{font-size:13px;color:#5b6675}
 .big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
 </style></head><body>
-<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v9</span></h1><small id="sub"></small></header>
+<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v10</span></h1><small id="sub"></small></header>
 <main id="app"></main>
 <div class="tabs" id="tabs"></div>
 <div id="modal"></div>
@@ -170,17 +175,19 @@ function patients(){
  return `<div class="row"><button class="plus" onclick="ptForm()">+ مريض</button><h2>المرضى (${S.pts.length})</h2></div>
  <input id="sq" placeholder="🔍 ابحث بالاسم أو التليفون أو الفايل" value="${esc(q)}" oninput="pq=this.value;render();const e=document.getElementById('sq');e.focus();e.setSelectionRange(99,99)">
  ${L.map(p=>{const ap=S.appts.filter(a=>a.pid==p.id);const done=ap.filter(a=>a.st=='came').length,no=ap.filter(a=>a.st=='no').length;return `<div class="card" onclick="ptForm('${p.id}')"><div class="row"><b>${esc(p.name)}</b><span class="m">${p.file?'فايل '+esc(p.file):''}</span></div>
- <div class="m">${esc(p.treat||'')}${p.phone?' · 📞 '+esc(p.phone):''}</div>${fin(p)}<div class="m">الجلسات: جه ${done} · ما جاش ${no}</div></div>`}).join('')||'<div class="empty">اضغط + مريض، أو احجز ميعاد باسم جديد</div>'}`;
+ <div class="m">${esc(p.treat||'')}${p.phone?' · 📞 '+esc(p.phone):''}</div>${p.det?`<details onclick="event.stopPropagation()"><summary>📝 تفاصيل الحالة والعلاج</summary><div class="det">${esc(p.det)}</div></details>`:''}${fin(p)}<div class="m">الجلسات: جه ${done} · ما جاش ${no}</div></div>`}).join('')||'<div class="empty">اضغط + مريض، أو احجز ميعاد باسم جديد</div>'}`;
 }
 function ptForm(id){const p=S.pts.find(x=>x.id==id)||{name:'',phone:'',file:nextFile(),treat:'',total:''};
  const h=id&&p.id?S.income.filter(i=>i.pid==id).sort((a,b)=>b.date.localeCompare(a.date)).map(i=>`<div class="row m"><span>${i.date} · ${n(i.amount)} ج</span><button class="r" onclick="del('income','${i.id}');ptForm('${id}')">حذف</button></div>`).join(''):'';
  modal(`<h2>${p.id?esc(p.name):'مريض جديد'}</h2><label>الاسم</label><input id="f1" value="${esc(p.name)}"><label>التليفون</label><input id="f4" type="tel" value="${esc(p.phone)}">
- <label>رقم الفايل</label><input id="f5" value="${esc(p.file)}"><label>العلاج</label><input id="f6" value="${esc(p.treat)}"><label>إجمالي حساب العلاج (ج)</label><input id="f7" type="number" inputmode="decimal" value="${p.total}">
+ <label>رقم الفايل</label><input id="f5" value="${esc(p.file)}"><label>العلاج</label><input id="f6" value="${esc(p.treat)}">
+ <label>تفاصيل الحالة والعلاج</label><textarea id="fd" rows="6" placeholder="اكتب التفاصيل كاملة: الشكوى، التشخيص، خطوات العلاج، الأدوية، ملاحظات...">${esc(p.det||'')}</textarea>
+ <label>إجمالي حساب العلاج (ج)</label><input id="f7" type="number" inputmode="decimal" value="${p.total}">
  ${p.id?fin(p)+'<div class="m">الدفعات:</div>'+(h||'<div class="m">لا يوجد</div>'):''}
  <div class="row"><button class="plus" onclick="savePt('${p.id||''}')">حفظ</button>${p.id?`<button class="g" onclick="incForm(null,'${p.id}')">+ دفعة</button>`:''}<button onclick="closeM()">قفل</button>${p.id?`<button class="r" onclick="delPt('${p.id}')">🗑 مسح المريض</button>`:''}</div>`)}
 function delPt(id){const p=S.pts.find(x=>x.id==id);if(!p)return;const na=S.appts.filter(a=>a.pid==id).length,ni=S.income.filter(i=>i.pid==id).length;
  if(confirm('تمسح المريض "'+p.name+'" (فايل '+(p.file||'-')+') نهائي؟\nهيتمسح كمان '+na+' ميعاد و '+ni+' دفعة تخصه.')){localStorage.setItem(K+'.before-delete',JSON.stringify(S));S.pts=S.pts.filter(x=>x.id!=id);S.appts=S.appts.filter(a=>a.pid!=id);S.income=S.income.filter(i=>i.pid!=id);save();closeM();render()}}
-function savePt(id){if(!v('f1').trim())return;const o={name:v('f1').trim(),phone:v('f4'),file:v('f5').trim()||nextFile(),treat:v('f6'),total:+v('f7')||0};
+function savePt(id){if(!v('f1').trim())return;const o={name:v('f1').trim(),phone:v('f4'),file:v('f5').trim()||nextFile(),treat:v('f6'),det:(v('fd')||'').trim(),total:+v('f7')||0};
  if(id){Object.assign(S.pts.find(x=>x.id==id),o);S.appts.filter(a=>a.pid==id).forEach(a=>a.name=o.name)}else S.pts.push({id:uid(),...o});save();closeM();render()}
 function apptForm(id){const a=S.appts.find(x=>x.id==id)||{date:day,time:'16:00',name:'',treat:'',sess:''};
  modal(`<h2>${id?'تعديل':'ميعاد جديد'}</h2><label>اسم المريض</label><input id="f1" list="pl" value="${esc(a.name)}" onchange="fill()"><datalist id="pl">${S.pts.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
@@ -221,7 +228,7 @@ function saveInc(){const now=+v('f3')||0,tot=+v('f8')||0;const nm=v('f1').trim()
  if(now>0)S.income.push({id:uid(),name:nm,pid:p.id,service:v('f2'),amount:now,date:v('f4')});
  if(nx)S.appts.push({id:uid(),st:'wait',name:nm,pid:p.id,date:nx,time:v('f10')||'16:00',treat:v('f2')});
  save();closeM();render()}
-const VER='7';
+const VER='10';
 try{fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(x=>{const m=x.match(/const VER='(\d+)'/);if(m&&m[1]!=VER&&!sessionStorage.getItem('rl'+m[1])){sessionStorage.setItem('rl'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+'&t='+Date.now())}}).catch(()=>{})}catch(e){}
 render();
 </script></body></html>
