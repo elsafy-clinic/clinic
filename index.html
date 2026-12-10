@@ -32,7 +32,7 @@ label{font-size:13px;color:#5b6675}
 .big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
 </style></head><body>
-<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v10</span></h1><small id="sub"></small></header>
+<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v11</span></h1><small id="sub"></small></header>
 <main id="app"></main>
 <div class="tabs" id="tabs"></div>
 <div id="modal"></div>
@@ -45,6 +45,16 @@ if(S.pts.some(p=>!p.file)){S.pts.forEach(p=>{if(!p.file)p.file=nextFile()});save
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
 let day=iso(new Date()),month=iso(new Date()).slice(0,7),tab='today';
+let MVD=[];
+function migrateOld(){
+ const t=iso(new Date());
+ const todo=S.appts.filter(a=>a&&(!a.date||a.date<t)&&a.st!='came');
+ if(!todo.length)return;
+ localStorage.setItem(K+'.before-move',JSON.stringify(S));
+ todo.forEach(a=>{if(a.date&&!a.movedFrom)a.movedFrom=a.date;a.date=t;a.st='wait'});
+ save();MVD=todo;
+}
+migrateOld();
 const AR=['الأحد','الاثنين','الثلاث','الأربع','الخميس','الجمعة','السبت'];
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const dl=s=>{const d=new Date(s+'T12:00');return AR[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]};
@@ -66,6 +76,7 @@ function today(){
  const L=S.appts.filter(a=>a.date==day).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  const inc=S.income.filter(i=>i.date==day);
  return `<div class="nav"><button onclick="shiftDay(1)">›</button><span>${dl(day)}</span><button onclick="shiftDay(-1)">‹</button></div>
+ ${MVD.length?`<div class="card" style="background:#fffbe6;border:1px solid #f0e0a0"><div class="row"><span>↪ اتنقل ${n(MVD.length)} ميعاد لليوم ده تلقائي</span><button onclick="MVD=[];render()">تمام</button></div><div class="m">${esc(MVD.map(x=>x.name).join('، '))}</div></div>`:''}
  <div class="row"><button class="plus" onclick="apptForm()">+ ميعاد</button><h2>المواعيد (${L.length})</h2></div>
  ${L.map(a=>`<div class="card"><div class="row"><span class="t">${tm(a.time)}</span><b>${esc(a.name)}</b></div>
  <div class="m">${a.file?'فايل '+esc(a.file)+' · ':''}${esc(a.treat)}</div>${a.phone?`<div class="m">📞 <a href="tel:${esc(a.phone)}">${esc(a.phone)}</a></div>`:''}
@@ -162,9 +173,10 @@ function today(){
  const L=S.appts.filter(a=>a.date==day).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  const inc=S.income.filter(i=>i.date==day);
  return `<div class="nav"><button onclick="shiftDay(1)">›</button><span>${dl(day)}</span><button onclick="shiftDay(-1)">‹</button></div>
+ ${MVD.length?`<div class="card" style="background:#fffbe6;border:1px solid #f0e0a0"><div class="row"><span>↪ اتنقل ${n(MVD.length)} ميعاد لليوم ده تلقائي</span><button onclick="MVD=[];render()">تمام</button></div><div class="m">${esc(MVD.map(x=>x.name).join('، '))}</div></div>`:''}
  <div class="row"><button class="plus" onclick="apptForm()">+ ميعاد</button><h2>المواعيد (${L.length})</h2></div>
  ${L.map(a=>{const p=S.pts.find(x=>x.id==a.pid);return `<div class="card"><div class="row"><span class="t">${tm(a.time)}</span><b onclick="ptForm('${a.pid}')">${esc(a.name)}</b></div>
- <div class="m">${p&&p.file?'فايل '+esc(p.file)+' · ':''}${esc(a.treat)}${a.st!='no'?' · <b>جلسة رقم '+sessNo(a)+'</b>':''}</div>${p?fin(p):''}${p&&p.phone?`<div class="m">📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></div>`:''}
+ <div class="m">${p&&p.file?'فايل '+esc(p.file)+' · ':''}${esc(a.treat)}${a.st!='no'?' · <b>جلسة رقم '+sessNo(a)+'</b>':''}</div>${a.movedFrom&&a.movedFrom!=a.date?`<div class="m">↪ كان في ${dl(a.movedFrom)}</div>`:''}${p?fin(p):''}${p&&p.phone?`<div class="m">📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></div>`:''}
  <div class="row"><span class="badge ${a.st=='came'?'came':a.st=='no'?'no':''}">${a.st=='came'?'جه':a.st=='no'?'ما جاش':'مستني'}</span>
  <span><button class="g" onclick="came('${a.id}')">جه ✓</button> <button class="r" onclick="setSt('${a.id}','no')">ما جاش</button> <button onclick="apptForm('${a.id}')">تعديل</button></span></div></div>`}).join('')||'<div class="empty">مفيش مواعيد في اليوم ده</div>'}
  <div class="row"><button class="plus" onclick="incForm()">+ دفعة</button><h2>الدخل (${n(sum(inc))} ج)</h2></div>
@@ -228,7 +240,7 @@ function saveInc(){const now=+v('f3')||0,tot=+v('f8')||0;const nm=v('f1').trim()
  if(now>0)S.income.push({id:uid(),name:nm,pid:p.id,service:v('f2'),amount:now,date:v('f4')});
  if(nx)S.appts.push({id:uid(),st:'wait',name:nm,pid:p.id,date:nx,time:v('f10')||'16:00',treat:v('f2')});
  save();closeM();render()}
-const VER='10';
+const VER='11';
 try{fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(x=>{const m=x.match(/const VER='(\d+)'/);if(m&&m[1]!=VER&&!sessionStorage.getItem('rl'+m[1])){sessionStorage.setItem('rl'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+'&t='+Date.now())}}).catch(()=>{})}catch(e){}
 render();
 </script></body></html>
