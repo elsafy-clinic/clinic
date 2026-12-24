@@ -32,7 +32,7 @@ label{font-size:13px;color:#5b6675}
 .big{font-size:26px;font-weight:800}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .neg{color:#c0392b}.empty{color:#7a8594;text-align:center;padding:14px}
 </style></head><body>
-<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v11</span></h1><small id="sub"></small></header>
+<header><h1>🦷 إدارة العيادة <span style="font-size:11px;opacity:.75;font-weight:400">v12</span></h1><small id="sub"></small></header>
 <main id="app"></main>
 <div class="tabs" id="tabs"></div>
 <div id="modal"></div>
@@ -40,6 +40,8 @@ label{font-size:13px;color:#5b6675}
 const K='clinic.v1';
 let S=JSON.parse(localStorage.getItem(K)||'null')||{appts:[],income:[],exp:[],staff:[],pay:[],pts:[]};
 S.pts=S.pts||[];const save=()=>localStorage.setItem(K,JSON.stringify(S));
+S.lab=S.lab||[];S.inst=S.inst||[];S.instPay=S.instPay||[];
+if(!S.instSeeded){S.instSeeded=true;S.inst=[{id:'ob-rent',name:'إيجار العيادة',amount:2100,start:'2026-12',months:0},{id:'ob-autoclave',name:'قسط أوتوكليف (جهاد)',amount:5500,start:'2026-12',months:5}];save()}
 const nextFile=()=>{let m=0;S.pts.forEach(p=>{const x=parseInt(String(p.file||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),10);if(x>m)m=x});return String(m+1)};
 if(S.pts.some(p=>!p.file)){S.pts.forEach(p=>{if(!p.file)p.file=nextFile()});save()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -96,7 +98,9 @@ function patients(){
 function money(){
  const e=S.exp.filter(x=>x.date.slice(0,7)==month);const i=S.income.filter(x=>x.date.slice(0,7)==month);
  return `<div class="nav"><button onclick="shiftMonth(1)">›</button><span>${mlabel(month)}</span><button onclick="shiftMonth(-1)">‹</button></div>
- <div class="grid"><div class="card"><div class="m">الدخل</div><div class="big t">${n(sum(i))}</div></div><div class="card"><div class="m">المصاريف</div><div class="big neg">${n(sum(e))}</div></div></div>
+ <div class="grid"><div class="card"><div class="m">الدخل</div><div class="big t">${n(sum(i))}</div></div><div class="card"><div class="m">المصاريف</div><div class="big neg">${n(sum(e)+labSum(month)+instSum(month))}</div></div></div>
+ <div class="card row"><span class="m">معمل الشهر</span><b class="neg" onclick="labSheet()">${n(labSum(month))} ج ›</b></div>
+ <div class="card row"><span class="m">أقساط الشهر</span><b class="neg" onclick="instSheet()">${n(instSum(month))} ج ›</b></div>
  <div class="row"><button class="plus" onclick="expForm()">+ مصروف</button><h2>المصاريف والمستلزمات</h2></div>
  ${e.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="card row"><span><b>${n(x.amount)} ج</b><div class="m">${esc(x.cat)} · ${esc(x.item)} · ${x.date}</div></span><button class="r" onclick="del('exp','${x.id}')">حذف</button></div>`).join('')||'<div class="empty">مفيش مصاريف الشهر ده</div>'}
  <div class="row"><button class="plus" onclick="incForm()">+ دخل</button><h2>الدخل</h2></div>
@@ -109,17 +113,61 @@ function team(){
  <div class="m">المرتب: ${n(s.salary)} ج</div><div class="row"><span class="badge ${p?'came':'no'}">${p?'اتصرف '+n(p.amount)+' ج':'لسه ما اتصرفش'}</span>
  <span>${p?`<button onclick="unpay('${p.id}')">إلغاء</button>`:`<button class="g" onclick="pay('${s.id}')">صرف المرتب</button>`} <button class="r" onclick="delStaff('${s.id}')">حذف</button></span></div></div>`}).join('')||'<div class="empty">ضيف الموظفين (سكرتارية، مساعد...) وحدد مرتباتهم</div>'}`;
 }
+const instIdx=(st,m)=>(+m.slice(0,4)-(+st.slice(0,4)))*12+(+m.slice(5,7)-(+st.slice(5,7)));
+const instActive=(o,m)=>!!o&&!!o.start&&m>=o.start&&(!(+o.months>0)||instIdx(o.start,m)<+o.months);
+const instDue=m=>S.inst.filter(o=>instActive(o,m));
+const instPaid=m=>S.instPay.filter(p=>p.month==m);
+const labRows=m=>S.lab.filter(x=>String(x.date||'').slice(0,7)==m);
+const labSum=m=>labRows(m).reduce((a,b)=>a+(+b.amount||0),0);
+const instSum=m=>instPaid(m).reduce((a,b)=>a+(+b.amount||0),0);
+const instDueSum=m=>instDue(m).reduce((a,b)=>a+(+b.amount||0),0);
+const mList=()=>{const out=[],b=new Date();for(let k=-12;k<=12;k++)out.push(iso(new Date(b.getFullYear(),b.getMonth()+k,1)).slice(0,7));return out};
+function labSheet(){
+ const L=labRows(month).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ modal(`<h2>معمل — ${mlabel(month)}</h2>
+ <div class="card" style="background:#f3f5f9"><div class="row"><span>إجمالي المعمل الشهر ده</span><b class="neg">${n(labSum(month))} ج</b></div></div>
+ ${L.map(x=>`<div class="card row"><span><b>${n(x.amount)} ج</b><div class="m">${esc(x.item||'معمل')} · ${x.date}</div></span><button class="r" onclick="delLab('${x.id}')">حذف</button></div>`).join('')||'<div class="empty">مفيش دفعات معمل الشهر ده</div>'}
+ <div class="row"><button class="plus" onclick="labForm()">+ دفعة معمل</button><button onclick="closeM()">قفل</button></div>`)}
+function labForm(){
+ modal(`<h2>دفعة معمل</h2><label>البيان (المريض أو الشغل)</label><input id="l1" placeholder="مثال: تاج زيركون - مروه"><label>المبلغ (ج)</label><input id="l2" type="number" inputmode="decimal"><label>التاريخ</label><input id="l3" type="date" value="${iso(new Date())}">
+ <div class="row"><button class="plus" onclick="saveLab()">حفظ</button><button onclick="labSheet()">إلغاء</button></div>`)}
+function saveLab(){const amt=+v('l2')||0;if(!(amt>0))return;S.lab.push({id:uid(),item:v('l1').trim(),amount:amt,date:v('l3')||iso(new Date())});save();labSheet();render()}
+function delLab(id){if(confirm('تحذف دفعة المعمل دي؟')){S.lab=S.lab.filter(x=>x.id!=id);save();labSheet();render()}}
+function instSheet(){
+ const due=instDue(month),pd=instPaid(month);
+ modal(`<h2>أقساط — ${mlabel(month)}</h2>
+ <div class="card" style="background:#f3f5f9"><div class="row"><span>مدفوع الشهر ده</span><b class="neg">${n(instSum(month))} ج</b></div><div class="m">من ${n(instDueSum(month))} ج · ${n(pd.length)} من ${n(due.length)} مدفوع</div></div>
+ ${due.map(o=>{const q=S.instPay.find(x=>x.iid==o.id&&x.month==month);return `<div class="card"><div class="row"><b>${esc(o.name)}</b><span class="m">${n(o.amount)} ج</span></div>
+ <div class="m">${o.months>0?'قسط '+n(instIdx(o.start,month)+1)+' من '+n(o.months):'كل شهر'}</div>
+ <div class="row"><span class="badge ${q?'came':'no'}">${q?'دفعت ✓':'لسه'}</span>
+ <span><button class="${q?'':'g'}" onclick="toggleInst('${o.id}')">${q?'إلغاء الدفع':'دفعت'}</button> <button onclick="instForm('${o.id}')">تعديل</button> <button class="r" onclick="delInst('${o.id}')">حذف</button></span></div></div>`}).join('')||'<div class="empty">مفيش أقساط الشهر ده</div>'}
+ <div class="row"><button class="plus" onclick="instForm()">+ التزام شهري</button><button onclick="closeM()">قفل</button></div>`)}
+function toggleInst(iid){const i=S.instPay.findIndex(x=>x.iid==iid&&x.month==month);
+ if(i>=0)S.instPay.splice(i,1);else{const o=S.inst.find(x=>x.id==iid);if(!o)return;S.instPay.push({id:uid(),iid,month,amount:+o.amount||0,date:iso(new Date())})}
+ save();instSheet();render()}
+function instForm(id){const o=S.inst.find(x=>x.id==id)||{name:'',amount:'',start:month,months:''};
+ const opts=mList();if(opts.indexOf(o.start)<0)opts.push(o.start);
+ modal(`<h2>${id?'تعديل التزام':'التزام شهري جديد'}</h2><label>الاسم</label><input id="n1" value="${esc(o.name)}"><label>المبلغ كل شهر (ج)</label><input id="n2" type="number" inputmode="decimal" value="${o.amount}">
+ <label>بيبدأ من شهر</label><select id="n3">${opts.sort().map(x=>`<option value="${x}" ${x==o.start?'selected':''}>${mlabel(x)}</option>`).join('')}</select>
+ <label>عدد الشهور (سيبه فاضي = مستمر)</label><input id="n4" type="number" inputmode="numeric" value="${o.months||''}">
+ <div class="row"><button class="plus" onclick="saveInst('${id||''}')">حفظ</button><button onclick="instSheet()">إلغاء</button></div>`)}
+function saveInst(id){if(!v('n1').trim())return;const o={name:v('n1').trim(),amount:+v('n2')||0,start:v('n3')||month,months:+v('n4')||0};
+ if(id)Object.assign(S.inst.find(x=>x.id==id),o);else S.inst.push({id:uid(),...o});save();instSheet();render()}
+function delInst(id){const o=S.inst.find(x=>x.id==id);if(!o)return;const c=S.instPay.filter(p=>p.iid==id).length;
+ if(confirm('تحذف "'+o.name+'"؟'+(c?'\nهيتشال كمان '+c+' دفعة مسجلة ليه.':''))){S.inst=S.inst.filter(x=>x.id!=id);S.instPay=S.instPay.filter(p=>p.iid!=id);save();instSheet();render()}}
 function summary(){
- const m=x=>x.date.slice(0,7)==month;const inc=sum(S.income.filter(m)),ex=sum(S.exp.filter(m)),sal=sum(S.pay.filter(p=>p.month==month));
- const ap=S.appts.filter(m),came=ap.filter(a=>a.st=='came').length,no=ap.filter(a=>a.st=='no').length;
+ const m=x=>String(x.date||'').slice(0,7)==month;const inc=sum(S.income.filter(m)),ex=sum(S.exp.filter(m)),sal=sum(S.pay.filter(p=>p.month==month));
+ const lab=labSum(month),ins=instSum(month),due=instDue(month),pd=instPaid(month);
  const days={};S.income.filter(m).forEach(i=>days[i.date]=(days[i.date]||0)+(+i.amount));
  const cats={};S.exp.filter(m).forEach(x=>cats[x.cat]=(cats[x.cat]||0)+(+x.amount));
- const net=inc-ex-sal;
+ if(lab>0)cats['معمل']=lab;if(ins>0)cats['أقساط']=ins;
+ const net=inc-ex-sal-lab-ins;
  return `<div class="nav"><button onclick="shiftMonth(1)">›</button><span>${mlabel(month)}</span><button onclick="shiftMonth(-1)">‹</button></div>
  <div class="card"><div class="m">صافي الشهر</div><div class="big ${net<0?'neg':'t'}">${n(net)} ج</div></div>
- <div class="grid"><div class="card"><div class="m">إجمالي الدخل</div><b class="t">${n(inc)}</b></div><div class="card"><div class="m">مصاريف ومستلزمات</div><b>${n(ex)}</b></div>
- <div class="card"><div class="m">مرتبات</div><b>${n(sal)}</b></div><div class="card"><div class="m">إجمالي المصروف</div><b class="neg">${n(ex+sal)}</b></div>
- <div class="card"><div class="m">جه</div><b class="t">${came}</b></div><div class="card"><div class="m">ما جاش</div><b class="neg">${no}</b></div></div>
+ <div class="grid"><div class="card"><div class="m">إجمالي الدخل</div><b class="t">${n(inc)}</b></div><div class="card"><div class="m">إجمالي المصروف</div><b class="neg">${n(ex+sal+lab+ins)}</b></div>
+ <div class="card"><div class="m">مصاريف ومستلزمات</div><b>${n(ex)}</b></div><div class="card"><div class="m">مرتبات</div><b>${n(sal)}</b></div>
+ <div class="card" onclick="labSheet()"><div class="m">معمل ›</div><b class="neg">${n(lab)} ج</b><div class="m" style="font-size:11px">${labRows(month).length?n(labRows(month).length)+' '+(labRows(month).length==1?'دفعة':'دفعات'):'مفيش دفعات'}</div></div>
+ <div class="card" onclick="instSheet()"><div class="m">أقساط ›</div><b class="neg">${n(ins)} ج</b><div class="m" style="font-size:11px">من ${n(instDueSum(month))} ج · ${n(pd.length)} من ${n(due.length)}</div></div></div>
  <h2>الدخل اليومي</h2>${Object.keys(days).sort().map(d=>`<div class="card row"><span>${dl(d)}</span><b>${n(days[d])} ج</b></div>`).join('')||'<div class="empty">مفيش دخل</div>'}
  <h2>المصاريف حسب النوع</h2>${Object.keys(cats).map(c=>`<div class="card row"><span>${esc(c)}</span><b>${n(cats[c])} ج</b></div>`).join('')||'<div class="empty">مفيش مصاريف</div>'}
  <h2>نسخة احتياطية</h2><div class="card"><div class="m">البيانات محفوظة على الجهاز ده بس. خد نسخة احتياطية من وقت للتاني.</div><button onclick="backup()">نقل / نسخ البيانات</button> <button onclick="restore()">استرجاع</button></div>
@@ -142,7 +190,7 @@ function incForm(a){modal(`<h2>حالة جت</h2><label>المريض</label><inp
  <label>المبلغ المدفوع (ج)</label><input id="f3" type="number" inputmode="decimal"><label>التاريخ</label><input id="f4" type="date" value="${a?a.date:day}">
  <div class="row"><button class="plus" onclick="saveInc()">حفظ</button><button onclick="closeM()">${a?'مدفعش دلوقتي':'إلغاء'}</button></div>`)}
 function saveInc(){if(!(+v('f3')>0))return;S.income.push({id:uid(),name:v('f1'),service:v('f2'),amount:+v('f3'),date:v('f4')});save();closeM();render()}
-function expForm(){modal(`<h2>مصروف جديد</h2><label>النوع</label><select id="f1">${['مستلزمات طبية','معمل أسنان','إيجار','كهرباء ومياه','إنترنت','صيانة','دعاية','أخرى'].map(c=>`<option>${c}</option>`).join('')}</select>
+function expForm(){modal(`<h2>مصروف جديد</h2><label>النوع</label><select id="f1">${['مستلزمات طبية','كهرباء ومياه','إنترنت','صيانة','دعاية','أخرى'].map(c=>`<option>${c}</option>`).join('')}</select>
  <label>البند</label><input id="f2"><label>المبلغ (ج)</label><input id="f3" type="number" inputmode="decimal"><label>التاريخ</label><input id="f4" type="date" value="${iso(new Date())}">
  <div class="row"><button class="plus" onclick="saveExp()">حفظ</button><button onclick="closeM()">إلغاء</button></div>`)}
 function saveExp(){if(!(+v('f3')>0))return;S.exp.push({id:uid(),cat:v('f1'),item:v('f2'),amount:+v('f3'),date:v('f4')});save();closeM();render()}
@@ -161,7 +209,7 @@ function renum(){const num=p=>{const x=parseInt(String(p.file||'').replace(/[٠-
 function backup(){modal(`<h2>نقل البيانات لتليفون تاني</h2><div class="m">دوس "إرسال الملف" واختار AirDrop أو حفظ في Files. مفيش حاجة بتتمسح من التليفون ده.</div><button class="plus" onclick="shareBk()">إرسال الملف</button> <button onclick="copyBk()">نسخ النص</button> <button onclick="closeM()">قفل</button><textarea id="bk" rows="3" readonly style="width:100%;margin-top:8px">${esc(bkText())}</textarea>`)}
 async function shareBk(){const t=bkText(),f=new File([t],'clinic-backup-'+iso(new Date())+'.json',{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name=='AbortError')return}copyBk()}
 function copyBk(){const e=document.getElementById('bk');e.select();try{navigator.clipboard.writeText(e.value)}catch(x){document.execCommand('copy')}alert('اتنسخ. افتح البرنامج على التليفون الجديد ← الملخص ← استرجاع ← الصق.')}
-function mergeIn(d){const add={appts:0,income:0,exp:0,staff:0,pay:0,pts:0};['pts','appts','income','exp','staff','pay'].forEach(k=>{S[k]=S[k]||[];const have=new Set(S[k].map(x=>x.id));(d[k]||[]).forEach(x=>{if(!x||!x.id||!have.has(x.id)){S[k].push(x);add[k]++}})});
+function mergeIn(d){const add={appts:0,income:0,exp:0,staff:0,pay:0,pts:0,lab:0,inst:0,instPay:0};['pts','appts','income','exp','staff','pay','lab','inst','instPay'].forEach(k=>{S[k]=S[k]||[];const have=new Set(S[k].map(x=>x.id));(d[k]||[]).forEach(x=>{if(!x||!x.id||!have.has(x.id)){S[k].push(x);add[k]++}})});
  const mx=()=>{let m=0;S.pts.forEach(p=>{const x=parseInt(p.file,10);if(x>m)m=x});return m};S.pts.forEach(p=>{if(!p.file)p.file=String(mx()+1)});return add}
 function doRestore(t){try{let d=JSON.parse(t);if(d&&d.clinicBackup)d=d.data;if(!d||!Array.isArray(d.pts))throw 0;localStorage.setItem(K+'.before-import',JSON.stringify(S));const a=mergeIn(d);save();closeM();render();alert('تم. اتضاف '+a.pts+' مريض و '+a.appts+' ميعاد و '+a.income+' دفعة. اللي كان موجود فضل زي ما هو.')}catch(e){alert('الملف أو النص مش صحيح، ومفيش حاجة اتغيرت')}}
 function restore(){modal(`<h2>استرجاع بيانات</h2><div class="m">بيضيف على اللي موجود ومبيمسحش حاجة.</div><input type="file" id="bkf" accept=".json,application/json" onchange="const f=this.files[0];if(f)f.text().then(doRestore)"><div class="m">أو الصق النص:</div><textarea id="bk" rows="3" style="width:100%"></textarea><button class="plus" onclick="doRestore(v('bk'))">استرجاع</button> <button onclick="closeM()">إلغاء</button>`)}
@@ -240,7 +288,7 @@ function saveInc(){const now=+v('f3')||0,tot=+v('f8')||0;const nm=v('f1').trim()
  if(now>0)S.income.push({id:uid(),name:nm,pid:p.id,service:v('f2'),amount:now,date:v('f4')});
  if(nx)S.appts.push({id:uid(),st:'wait',name:nm,pid:p.id,date:nx,time:v('f10')||'16:00',treat:v('f2')});
  save();closeM();render()}
-const VER='11';
+const VER='12';
 try{fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(x=>{const m=x.match(/const VER='(\d+)'/);if(m&&m[1]!=VER&&!sessionStorage.getItem('rl'+m[1])){sessionStorage.setItem('rl'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+'&t='+Date.now())}}).catch(()=>{})}catch(e){}
 render();
 </script></body></html>
